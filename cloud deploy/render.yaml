@@ -1,0 +1,14 @@
+services:
+  - type: cron
+    name: attendance-bot-cron
+    env: docker
+    dockerContext: ./cloud deploy
+    schedule: "0 9 * * *" # Runs every day at 9:00 AM UTC (Adjust as needed)
+    plan: free # Render Free tier (optional setting)
+    envVars:
+      - key: SEMESTER
+        value: odd
+      - key: PRN
+        sync: false # User must provide this in dashboard
+      - key: TARGET_DATE
+        sync: false
