@@ -1,4 +1,4 @@
-# Cloud Attendance Automation Script (Headless)
+# Cloud Attendance Automation Script (Headless) - API Version
 import time
 import os
 import sys
@@ -13,15 +13,12 @@ from webdriver_manager.chrome import ChromeDriverManager
 from selenium.common.exceptions import TimeoutException, NoSuchElementException
 
 class AttendanceAutomation:
-    def __init__(self):
-        # Configuration from Environment Variables (Best for Cloud)
-        self.semester = os.environ.get("SEMESTER", "odd").lower() # Default to odd
-        self.prn = os.environ.get("PRN", "24UCS056")
-        
-        # Date of Birth Config
-        self.dob_day = os.environ.get("DOB_DAY", "10")
-        self.dob_month = os.environ.get("DOB_MONTH", "08")
-        self.dob_year = os.environ.get("DOB_YEAR", "2006")
+    def __init__(self, prn, dob_day, dob_month, dob_year, semester, target_date=None):
+        self.prn = prn
+        self.dob_day = dob_day
+        self.dob_month = dob_month
+        self.dob_year = dob_year
+        self.semester = semester.lower()
         
         # Determine URL
         if self.semester == "even":
@@ -29,11 +26,11 @@ class AttendanceAutomation:
         elif self.semester == "odd":
             self.url = "https://online.dkte.ac.in/newparentsodd/index.php"
         else:
-            self.url = "https://online.dkte.ac.in/newparentsodd/index.php" # Fallback
+            self.url = "https://online.dkte.ac.in/newparentsodd/index.php" 
 
         self.driver = None
         self.results = [] 
-        self.target_date = os.environ.get("TARGET_DATE") # Optional: DD-MM-YYYY
+        self.target_date = target_date
         if not self.target_date:
             self.target_date = datetime.now().strftime("%d-%m-%Y")
 
@@ -41,7 +38,7 @@ class AttendanceAutomation:
         """Initializes the Chrome driver in Headless mode."""
         print("Setting up Chrome driver (Headless)...")
         options = webdriver.ChromeOptions()
-        options.add_argument("--headless=new") # Modern headless mode
+        options.add_argument("--headless=new") 
         options.add_argument("--no-sandbox")
         options.add_argument("--disable-dev-shm-usage")
         options.add_argument("--disable-gpu")
@@ -98,7 +95,6 @@ class AttendanceAutomation:
             # Handle Post-Login Popups
             print("Waiting for dashboard...")
             try:
-                # Wait for potential modals or dashboard element
                 WebDriverWait(self.driver, 10).until(
                     lambda d: d.find_elements(By.CLASS_NAME, "uk-modal-close") or 
                               d.find_elements(By.CLASS_NAME, "uk-card-header")
@@ -119,14 +115,12 @@ class AttendanceAutomation:
         """Scrapes the list of courses to check."""
         print("Finding Course Registration link...")
         try:
-            # Try finding the link
             try:
                 course_link = WebDriverWait(self.driver, 10).until(
                     EC.presence_of_element_located((By.XPATH, "//a[contains(., 'Course registration')]"))
                 )
                 self.driver.execute_script("arguments[0].click();", course_link)
             except Exception:
-                # Fallback: check all links
                 links = self.driver.find_elements(By.TAG_NAME, "a")
                 found = False
                 for link in links:
@@ -138,7 +132,6 @@ class AttendanceAutomation:
                     print("Could not find Course Registration link.")
                     return []
             
-            # Wait for table
             WebDriverWait(self.driver, 10).until(
                 EC.presence_of_element_located((By.CLASS_NAME, "uk-table"))
             )
@@ -154,10 +147,8 @@ class AttendanceAutomation:
                     code = cols[0].text.strip() or cols[0].get_attribute("textContent").strip()
                     name = cols[1].text.strip() or cols[1].get_attribute("textContent").strip()
                     
-                    # Find attendance URL
                     url = None
                     try:
-                        # Look for button/link
                         links = row.find_elements(By.TAG_NAME, "a")
                         for l in links:
                             if "attendencelist" in (l.get_attribute('href') or ""):
@@ -169,7 +160,6 @@ class AttendanceAutomation:
                     if url:
                         courses.append({"code": code, "name": name, "url": url})
 
-            print(f"Found {len(courses)} courses.")
             return courses
 
         except Exception as e:
@@ -177,17 +167,13 @@ class AttendanceAutomation:
             return []
 
     def navigate_via_dashboard(self, course):
-        """Navigate via dashboard to reset context."""
         try:
-            # Go to dashboard home if not there
             if "index.php" not in self.driver.current_url:
                 self.driver.get(self.url)
             
-            # Simple check if logged out
             if len(self.driver.find_elements(By.ID, "username")) > 0:
                 self.login()
 
-            # Wait for table
             WebDriverWait(self.driver, 10).until(EC.presence_of_element_located((By.CLASS_NAME, "uk-table")))
             
             rows = self.driver.find_elements(By.CSS_SELECTOR, "table.uk-table tr")
@@ -208,18 +194,14 @@ class AttendanceAutomation:
         try:
             courses = self.scrape_courses()
             if not courses:
-                print("No courses found.")
                 return
 
             print(f"Checking attendance for date: {self.target_date}")
             
             for i, course in enumerate(courses):
-                print(f"Processing {course['code']}...")
-                
                 # Navigation Logic
                 nav_success = False
                 
-                # 1. Try Top Nav if not first course
                 if i > 0:
                     try:
                         links = self.driver.find_elements(By.CSS_SELECTOR, "ul.uk-tab li a")
@@ -232,17 +214,14 @@ class AttendanceAutomation:
                     except Exception:
                         pass
 
-                # 2. Dashboard fallback
                 if not nav_success:
                     if not self.navigate_via_dashboard(course):
                          self.driver.get(course['url'])
 
-                # Check Session
                 if len(self.driver.find_elements(By.ID, "username")) > 0:
                     self.login()
                     self.navigate_via_dashboard(course)
 
-                # Find Status
                 status = "Not Found"
                 try:
                     WebDriverWait(self.driver, 5).until(EC.presence_of_element_located((By.TAG_NAME, "table")))
@@ -259,6 +238,12 @@ class AttendanceAutomation:
                                     current_s = "Absent"
                                 elif "present" in row_text or "uk-label-success" in row.get_attribute("innerHTML"):
                                     current_s = "Present"
+                                
+                                # Capture Time
+                                cols = row.find_elements(By.TAG_NAME, "td")
+                                if len(cols) >= 3:
+                                    current_s += f" ({cols[2].text.strip()})"
+                                    
                                 found_statuses.append(current_s)
                     
                     if found_statuses:
@@ -273,49 +258,16 @@ class AttendanceAutomation:
                     "name": course['name'],
                     "status": status
                 })
-                print(f"  > Result: {status}")
 
         except Exception as e:
             print(f"Global error: {e}")
 
-    def generate_report(self):
-        """Prints a summary to stdout and saves a simple log file."""
-        print("\n" + "="*40)
-        print(f"ATTENDANCE REPORT: {self.target_date}")
-        print("="*40)
-        
-        absent_count = 0
-        
-        for res in self.results:
-            symbol = "[P]"
-            if "Absent" in res['status']:
-                symbol = "[!ABSENT!]"
-                absent_count += 1
-            elif "Error" in res['status'] or "Not Found" in res['status']:
-                symbol = "[?]"
-                
-            print(f"{symbol} {res['code']} - {res['name']}: {res['status']}")
-            
-        print("-"*40)
-        print(f"Total Absences: {absent_count}")
-        print("="*40)
-        
-        # Save to file
-        with open("attendance_log.txt", "a") as f:
-            f.write(f"\nDate: {self.target_date} | Absences: {absent_count}\n")
-            for res in self.results:
-                f.write(f"{res['code']}: {res['status']}\n")
-
-    def run(self):
+    def run_check(self):
         try:
             self.setup_driver()
             self.login()
             self.check_attendance()
-            self.generate_report()
+            return self.results
         finally:
             if self.driver:
                 self.driver.quit()
-
-if __name__ == "__main__":
-    bot = AttendanceAutomation()
-    bot.run()

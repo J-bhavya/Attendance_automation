@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Automation Bot</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --bg-gradient: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+            --glass: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --text: #f3f4f6;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            background: var(--bg-gradient);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 450px;
+            padding: 20px;
+        }
+
+        .card {
+            background: var(--glass);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        h1 {
+            text-align: center;
+            font-weight: 600;
+            margin-bottom: 5px;
+            font-size: 1.8em;
+        }
+        
+        p.subtitle {
+            text-align: center;
+            color: #bdc3c7;
+            margin-bottom: 30px;
+            font-size: 0.9em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+            color: #d1d5db;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            color: white;
+            font-size: 1em;
+            box-sizing: border-box;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        /* Remove default date icon color issues */
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+        }
+
+        .dob-group {
+            display: flex;
+            gap: 10px;
+        }
+        .dob-group input {
+            flex: 1;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+        }
+
+        .loader {
+            display: none;
+            text-align: center;
+            margin-top: 20px;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>DKTE Attendance</h1>
+            <p class="subtitle">Secure Automated Checker</p>
+            
+            <form action="/check" method="POST" id="attendanceForm">
+                <div class="form-group">
+                    <label for="prn">PRN Number</label>
+                    <input type="text" id="prn" name="prn" value="{{ default_prn }}" required placeholder="e.g. 24UCS056">
+                </div>
+
+                <div class="form-group">
+                    <label>Date of Birth</label>
+                    <div class="dob-group">
+                        <input type="text" name="dob_day" id="dob_day" placeholder="DD" value="{{ default_dob.day }}" required maxlength="2">
+                        <input type="text" name="dob_month" id="dob_month" placeholder="MM" value="{{ default_dob.month }}" required maxlength="2">
+                        <input type="text" name="dob_year" id="dob_year" placeholder="YYYY" value="{{ default_dob.year }}" required maxlength="4">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="semester">Semester</label>
+                    <select name="semester" id="semester">
+                        <option value="odd" selected>Odd Semester</option>
+                        <option value="even">Even Semester</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="date">Check For Date (Defaults to Today)</label>
+                    <input type="date" id="date" name="date" value="{{ today }}">
+                </div>
+
+                <button type="submit" id="submitBtn">Check Attendance</button>
+            </form>
+
+            <div class="loader" id="loader">
+                <div class="spinner"></div>
+                <p>Logging in & fetching data...<br><span style="font-size:0.8em; opacity:0.7">This may take 15-30 seconds</span></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const prnInput = document.getElementById('prn');
+        const dayInput = document.getElementById('dob_day');
+        const monthInput = document.getElementById('dob_month');
+        const yearInput = document.getElementById('dob_year');
+        const form = document.getElementById('attendanceForm');
+        const loader = document.getElementById('loader');
+        const btn = document.getElementById('submitBtn');
+
+        const DEFAULT_PRN = "{{ default_prn }}";
+        const DEFAULT_DOB = {
+            day: "{{ default_dob.day }}",
+            month: "{{ default_dob.month }}",
+            year: "{{ default_dob.year }}"
+        };
+
+        // Auto-fill or Clear logic
+        prnInput.addEventListener('input', (e) => {
+            const val = e.target.value.trim();
+            if (val === DEFAULT_PRN) {
+                dayInput.value = DEFAULT_DOB.day;
+                monthInput.value = DEFAULT_DOB.month;
+                yearInput.value = DEFAULT_DOB.year;
+            } else {
+                // Only clear if they were holding the default values
+                if (dayInput.value === DEFAULT_DOB.day && 
+                    monthInput.value === DEFAULT_DOB.month && 
+                    yearInput.value === DEFAULT_DOB.year) {
+                    dayInput.value = "";
+                    monthInput.value = "";
+                    yearInput.value = "";
+                }
+            }
+        });
+
+        form.addEventListener('submit', () => {
+            loader.style.display = 'block';
+            btn.style.opacity = '0.5';
+            btn.innerText = 'Processing...';
+        });
+    </script>
+</body>
+</html>

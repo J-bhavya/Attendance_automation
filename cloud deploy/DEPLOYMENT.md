@@ -1,46 +1,38 @@
-# Deployment Guide: Attendance Automation on Render
+# Deployment Guide: Attendance Automation Web Service
 
-This guide explains how to deploy your attendance automation script to **Render** using a **GitHub** repository.
+This guide explains how to deploy your attendance automation tool as a **Web Service** on Render.
 
 ## Prerequisites
 1. A **GitHub** account.
 2. A **Render** account (https://render.com).
 
 ## Step 1: Push Code to GitHub
-If you haven't already, push this entire project to a new GitHub repository.
-1. Initialize git (if not done): `git init`
-2. Add files: `git add .`
-3. Commit: `git commit -m "Prepare for cloud deployment"`
-4. Push to your new GitHub repo.
+Push this entire project to your GitHub repository.
+1. `git add .`
+2. `git commit -m "Update to Web Service"`
+3. `git push`
 
 ## Step 2: Deploy on Render
 1. **Login to Render**.
-2. Click **New +** and select **Cron Job** (recommended for running daily) or **Background Worker**.
-   - *Note: Cron Jobs are best for checking attendance once a day.*
+2. Click **New +** and select **Web Service**.
 3. Connect your **GitHub Repository**.
 4. **Configuration**:
-   - **Name**: `attendance-bot`
+   - **Name**: `attendance-bot-web`
    - **Runtime**: `Docker`
-   - **Docker Build Context Directory**: `cloud deploy` (IMPORTANT: Enter this exactly)
-   - **Dockerfile Path**: `Dockerfile` (Leave as is, or enter `Dockerfile` if asked relative to context).
-   - **Schedule**: `0 9 * * *` (This runs it at 9:00 AM UTC daily. Adjust as needed).
+   - **Build Context Directory**: `cloud deploy` (IMPORTANT: Enter this exactly)
+   - **Dockerfile Path**: `Dockerfile` (or `cloud deploy/Dockerfile` if it asks relative to repo root).
+   - **Instance Type**: Free (or higher).
    
-5. **Environment Variables**:
-   Add the following variables in the "Environment" section:
-   - `PRN`: Your PRN (e.g., `24UCS056`)
-   - `SEMESTER`: `odd` or `even`
-   - `DOB_DAY`: `10`
-   - `DOB_MONTH`: `08`
-   - `DOB_YEAR`: `2006`
+5. Click **Create Web Service**.
 
-6. Click **Create Cron Job**.
-
-## Verifying Success
-- Render will start building the Docker image. This may take a few minutes as it installs Chrome.
-- Once built, it will execute according to the schedule.
-- You can click **Trigger Now** to run it manually.
-- Check the **Logs** tab to see the output (e.g., "Found 5 courses... Result: Present").
+## Usage
+- Once deployed, Render will give you a URL (e.g., `https://attendance-bot-web.onrender.com`).
+- Open this URL in your browser.
+- Enter your **PRN** (Default `24UCS056` auto-fills the DOB).
+- Select the **Date** and click **Check Attendance**.
+- Wait 20-30 seconds for the scraping to complete.
+- View your report!
 
 ## Troubleshooting
-- **"DevToolsActivePort file doesn't exist"**: This usually means Chrome failed to start. The provided Dockerfile includes flags (`--no-sandbox`, `--headless`) to prevent this.
-- **Login Failed**: Check your `PRN` and DOB variables.
+- **Timeout**: The free tier of Render might spin down. The first request might take a minute to wake it up.
+- **Scraping Time**: If the attendance check takes longer than 60-120 seconds, the browser connection might time out. The Dockerfile is set to a 120s timeout.

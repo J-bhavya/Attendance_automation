@@ -23,13 +23,14 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the script
-COPY cloud_attendance.py .
+# Copy the application code
+COPY . .
 
-# Set environment variables (Defaults)
+# Expose Port 5000 for Flask
+EXPOSE 5000
+
+# Set environment variables
 ENV PYTHONUNBUFFERED=1
-ENV SEMESTER=odd
-# PRN and other secrets should be set in Render Dashboard, not here.
 
-# Run the script
-CMD ["python", "cloud_attendance.py"]
+# Run the app with Gunicorn
+CMD ["gunicorn", "-w", "2", "--timeout", "120", "-b", "0.0.0.0:5000", "app:app"]
